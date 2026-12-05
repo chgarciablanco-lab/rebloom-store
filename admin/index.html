@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rebloom · Administración</title>
+<link rel="icon" href="/logo.jpg">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f6f2;--card:#fff;--ink:#161616;--mute:#6b6a65;--line:#e3e0d8;--leaf:#5f7a52;--red:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Jost,system-ui,sans-serif}
+h1,h2{font-family:"Cormorant Garamond",Georgia,serif;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--ink);background:none;color:var(--ink);font-weight:500;cursor:pointer}
+.btn.fill{background:var(--ink);color:#fff}
+.btn.red{border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.5}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#fff;font-size:16px}
+textarea{min-height:90px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.top{display:flex;align-items:center;gap:12px;padding:12px max(4vw,14px);border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:5}
+.top img{width:40px;height:40px;border-radius:50%}
+.top h1{font-size:24px;margin-right:auto}
+.wrap{max-width:1100px;margin:0 auto;padding:20px max(4vw,14px) 80px}
+.login{max-width:380px;margin:12vh auto;padding:28px;background:#fff;border-radius:12px;border:1px solid var(--line);display:grid;gap:14px}
+.msg{font-size:14px;color:var(--red);min-height:1.2em}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.bar input{flex:1 1 200px}.bar select{flex:0 1 180px}
+.list{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer}
+.row img{width:64px;height:80px;object-fit:cover;border-radius:6px;background:#eee}
+.row b{display:block;font-weight:500}
+.row small{color:var(--mute)}
+.pill{font-size:12px;padding:2px 8px;border-radius:999px;background:#eee;white-space:nowrap}
+.pill.sold{background:#111;color:#fff}.pill.hid{background:#f3d6d4}
+.ed{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:10;overflow:auto;padding:16px}
+.ed.on{display:block}
+.box{background:var(--bg);max-width:720px;margin:0 auto;border-radius:12px;padding:20px;display:grid;gap:14px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px}
+.chk input{width:22px;min-height:22px}
+.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.im{position:relative;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.im img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}
+.im .a{display:flex}
+.im .a button{flex:1;min-height:40px;border:0;border-top:1px solid var(--line);background:#fff;cursor:pointer}
+.im .a button+button{border-left:1px solid var(--line)}
+.up{display:grid;place-items:center;border:2px dashed var(--line);border-radius:8px;min-height:140px;color:var(--mute);cursor:pointer;text-align:center;padding:8px}
+.foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:999px;display:none;z-index:20}
+@media(max-width:600px){.g2{grid-template-columns:1fr}.row{grid-template-columns:56px minmax(0,1fr)}.row .pills{grid-column:2}}
+</style>
+</head>
+<body>
+<div id="app"><p style="text-align:center;margin-top:20vh">Cargando…</p></div>
+<div class="ed" id="ed"><div class="box" id="box"></div></div>
+<div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+{
+const CFG={url:"https://iylbgdfopjlikfmcmnei.supabase.co",key:"sb_publishable_R9gX0CMMFnNFR-1h9guviQ_l2B3NgXg"};
+const sb=supabase.createClient(CFG.url,CFG.key);
+const CATS={blusa:'Blusa',camisa:'Camisa',cartera:'Cartera',tejido:'Poncho / tejido',chal:'Chal / bufanda',premium:'Premium'};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const clp=n=>n==null?'Consultar':'$'+Number(n).toLocaleString('es-CL');
+let rows=[],cur=null,busy=false;
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2500)};
+
+function loginView(){
+  $('#app').innerHTML=`<form class="login" id="lf"><img src="/logo.jpg" alt="" width="72" height="72" style="margin:auto;border-radius:50%"><h1 style="text-align:center">Administración</h1>
+  <label>Correo<input id="em" type="email" autocomplete="username" required></label>
+  <label>Contraseña<input id="pw" type="password" autocomplete="current-password" required></label>
+  <button class="btn fill" type="submit">Entrar</button><button class="btn" type="button" id="su">Crear cuenta (primera vez)</button><div class="msg" id="lm"></div></form>`;
+  $('#su').onclick=async()=>{const em=$('#em').value.trim(),pw=$('#pw').value;$('#lm').style.color='';
+    if(!em||pw.length<8){$('#lm').textContent='Escribe tu correo y una contraseña de al menos 8 caracteres.';return}
+    const {data,error}=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin+'/admin'}});
+    if(error){$('#lm').textContent=error.message.includes('registered')?'Ese correo ya tiene cuenta: usa Entrar.':'No se pudo crear la cuenta.';return}
+    if(data.session){main();return}
+    $('#lm').style.color='var(--leaf)';$('#lm').textContent='Te enviamos un correo para confirmar la cuenta. Ábrelo y luego vuelve aquí a Entrar.';};
+  $('#lf').onsubmit=async e=>{e.preventDefault();$('#lm').textContent='';
+    const {error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
+    if(error){$('#lm').textContent=/confirm/i.test(error.message)?'Primero confirma tu correo con el enlace que te enviamos.':'Correo o contraseña incorrectos.';return}
+    main();};
+}
+async function main(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session)return loginView();
+  $('#app').innerHTML=`<div class="top"><img src="/logo.jpg" alt=""><h1>Productos</h1><a class="btn" href="/" target="_blank" style="display:inline-flex;align-items:center;text-decoration:none">Ver tienda</a><button class="btn" id="out">Salir</button></div>
+  <div class="wrap"><div class="bar"><input id="q" type="search" placeholder="Buscar producto…"><select id="fc"><option value="">Todas las categorías</option>${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button class="btn fill" id="new">+ Nuevo producto</button></div>
+  <p id="warn" class="msg"></p><p id="cnt" style="color:var(--mute);margin:0 0 10px"></p><div class="list" id="list"></div></div>`;
+  $('#out').onclick=async()=>{await sb.auth.signOut();loginView()};
+  $('#q').oninput=list;$('#fc').onchange=list;
+  $('#new').onclick=()=>edit({id:null,name:'',category:'blusa',price:null,old_price:null,size:'',description:'',images:[],sold:false,visible:true,sort:0});
+  const {data:ok}=await sb.rpc('is_admin');if(!ok)$('#warn').textContent='Tu cuenta aún no tiene permiso para editar. Pide que la habiliten.';
+  await reload();
+}
+async function reload(){
+  const {data,error}=await sb.from('products').select('*').order('sort',{ascending:true}).order('created_at',{ascending:false});
+  if(error){$('#list').innerHTML='<p class="msg">No se pudieron cargar los productos.</p>';return}
+  rows=data;list();
+}
+function list(){
+  const q=$('#q').value.trim().toLowerCase(),c=$('#fc').value;
+  const L=rows.filter(r=>(!c||r.category===c)&&(!q||(r.name+' '+(r.description||'')).toLowerCase().includes(q)));
+  $('#cnt').textContent=L.length+' productos';
+  $('#list').innerHTML=L.map(r=>`<div class="row" data-id="${esc(r.id)}"><img src="${esc((r.images||[])[0]||'')}" alt=""><div><b>${esc(r.name)}</b><small>${esc(CATS[r.category]||r.category)} · ${clp(r.price)}</small></div><div class="pills">${r.sold?'<span class="pill sold">Vendida</span> ':''}${r.visible?'':'<span class="pill hid">Oculta</span>'}</div></div>`).join('')||'<p>Sin resultados.</p>';
+  document.querySelectorAll('.row').forEach(el=>el.onclick=()=>edit(rows.find(r=>r.id===el.dataset.id)));
+}
+function edit(r){
+  cur=JSON.parse(JSON.stringify(r));cur.images=cur.images||[];
+  $('#box').innerHTML=`<h2>${r.id?'Editar producto':'Nuevo producto'}</h2>
+  <label>Nombre<input id="f-name" value="${esc(cur.name)}"></label>
+  <div class="g2"><label>Categoría<select id="f-cat">${Object.entries(CATS).map(([k,v])=>`<option value="${k}" ${k===cur.category?'selected':''}>${v}</option>`).join('')}</select></label>
+  <label>Talla<input id="f-size" value="${esc(cur.size||'')}" placeholder="M, L, Única…"></label></div>
+  <div class="g2"><label>Precio (vacío = Consultar)<input id="f-price" inputmode="numeric" value="${cur.price??''}" placeholder="15000"></label>
+  <label>Precio anterior (para ofertas)<input id="f-old" inputmode="numeric" value="${cur.old_price??''}"></label></div>
+  <label>Descripción<textarea id="f-desc">${esc(cur.description||'')}</textarea></label>
+  <div class="g2"><label class="chk"><input type="checkbox" id="f-sold" ${cur.sold?'checked':''}>Vendida</label><label class="chk"><input type="checkbox" id="f-vis" ${cur.visible?'checked':''}>Visible en la tienda</label></div>
+  <label>Orden (número menor aparece primero)<input id="f-sort" inputmode="numeric" value="${cur.sort??0}"></label>
+  <div><b>Fotos</b> <small style="color:var(--mute)">La primera es la portada</small></div>
+  <div class="imgs" id="imgs"></div>
+  <div class="foot">${r.id?'<button class="btn red" id="del">Eliminar</button>':'<span></span>'}<span style="display:flex;gap:10px"><button class="btn" id="cancel">Cancelar</button><button class="btn fill" id="save">Guardar</button></span></div>`;
+  drawImgs();$('#ed').classList.add('on');$('#ed').scrollTop=0;
+  $('#cancel').onclick=()=>$('#ed').classList.remove('on');
+  $('#save').onclick=save;
+  if(r.id)$('#del').onclick=del;
+}
+function drawImgs(){
+  $('#imgs').innerHTML=cur.images.map((u,i)=>`<div class="im"><img src="${esc(u)}" alt=""><div class="a"><button data-l="${i}" aria-label="Mover a la izquierda">◀</button><button data-x="${i}" aria-label="Quitar foto">✕</button></div></div>`).join('')+`<label class="up" id="upl"><span>+ Agregar fotos</span><input type="file" accept="image/*" multiple hidden id="file"></label>`;
+  $('#imgs').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{cur.images.splice(+b.dataset.x,1);drawImgs()});
+  $('#imgs').querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const i=+b.dataset.l;if(i>0){[cur.images[i-1],cur.images[i]]=[cur.images[i],cur.images[i-1]];drawImgs()}});
+  $('#file').onchange=e=>upload([...e.target.files]);
+}
+function shrink(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const m=1200,s=Math.min(1,m/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(),'image/jpeg',.82)};img.onerror=rej;img.src=URL.createObjectURL(file)})}
+async function upload(files){
+  const lab=$('#upl span');
+  for(const f of files){
+    lab.textContent='Subiendo…';
+    try{const b=await shrink(f);const path=`subidas/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
+      const {error}=await sb.storage.from('productos').upload(path,b,{contentType:'image/jpeg'});
+      if(error)throw error;
+      cur.images.push(sb.storage.from('productos').getPublicUrl(path).data.publicUrl);
+    }catch(e){toast('No se pudo subir una foto')}
+  }
+  drawImgs();
+}
+const num=v=>{v=String(v).replace(/[^\d]/g,'');return v?parseInt(v,10):null};
+async function save(){
+  if(busy)return;const name=$('#f-name').value.trim();if(!name){toast('Falta el nombre');return}
+  busy=true;$('#save').disabled=true;
+  const d={name,category:$('#f-cat').value,size:$('#f-size').value.trim()||null,price:num($('#f-price').value),old_price:num($('#f-old').value),description:$('#f-desc').value.trim(),sold:$('#f-sold').checked,visible:$('#f-vis').checked,sort:num($('#f-sort').value)??0,images:cur.images};
+  let error;
+  if(cur.id)({error}=await sb.from('products').update(d).eq('id',cur.id));
+  else{d.id=name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'-'+Date.now().toString(36);({error}=await sb.from('products').insert(d))}
+  busy=false;$('#save').disabled=false;
+  if(error){toast('Error al guardar');return}
+  $('#ed').classList.remove('on');toast('Guardado');reload();
+}
+async function del(){
+  const b=$('#del');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='¿Seguro? Toca de nuevo';return}
+  const {error}=await sb.from('products').delete().eq('id',cur.id);
+  if(error){toast('No se pudo eliminar');return}
+  $('#ed').classList.remove('on');toast('Eliminado');reload();
+}
+main();
+}
+</script>
+</body>
+</html>
