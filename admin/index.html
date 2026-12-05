@@ -49,6 +49,15 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .im .a button+button{border-left:1px solid var(--line)}
 .up{display:grid;place-items:center;border:2px dashed var(--line);border-radius:8px;min-height:140px;color:var(--mute);cursor:pointer;text-align:center;padding:8px}
 .foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+.tabs{display:flex;gap:6px;padding:10px max(4vw,14px) 0;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{min-height:44px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;font-weight:500;color:var(--mute);cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs i{font-style:normal;background:#b3261e;color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-left:6px}
+.tabs i:empty{display:none}
+.pill.pend{background:#fde7b0}.pill.ok{background:#d5ead0}.pill.no{background:#f3d6d4}.pill.res{background:#fde7b0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}.kv b{color:var(--mute);font-weight:500}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.btn.ok{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:999px;display:none;z-index:20}
 @media(max-width:600px){.g2{grid-template-columns:1fr}.row{grid-template-columns:56px minmax(0,1fr)}.row .pills{grid-column:2}}
 </style>
@@ -88,11 +97,16 @@ function loginView(){
 async function main(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session)return loginView();
-  $('#app').innerHTML=`<div class="top"><img src="/logo.jpg" alt=""><h1>Productos</h1><a class="btn" href="/" target="_blank" style="display:inline-flex;align-items:center;text-decoration:none">Ver tienda</a><button class="btn" id="out">Salir</button></div>
-  <div class="wrap"><div class="bar"><input id="q" type="search" placeholder="Buscar producto…"><select id="fc"><option value="">Todas las categorías</option>${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button class="btn fill" id="new">+ Nuevo producto</button></div>
+  $('#app').innerHTML=`<div class="top"><img src="/logo.jpg" alt=""><h1>Rebloom</h1><a class="btn" href="/" target="_blank" style="display:inline-flex;align-items:center;text-decoration:none">Ver tienda</a><button class="btn" id="out">Salir</button></div>
+  <div class="tabs" role="tablist"><button data-tab="prod" aria-selected="true">Productos</button><button data-tab="ord" aria-selected="false">Pedidos<i id="npend"></i></button><button data-tab="cfg" aria-selected="false">Pagos</button></div>
+  <div class="wrap" id="v-ord" hidden><div class="bar"><select id="fs"><option value="">Todos los pedidos</option><option value="pendiente" selected>Por revisar</option><option value="pagado">Pagados</option><option value="entregado">Entregados</option><option value="rechazado">Rechazados</option></select></div><div class="list" id="olist"></div></div>
+  <div class="wrap" id="v-cfg" hidden><div class="box" style="max-width:640px;margin:0"><h2>Formas de pago</h2><label>Link de pago de Mercado Pago<input id="s-mp" placeholder="https://mpago.la/…"></label><small style="color:var(--mute)">En la app de Mercado Pago: Cobrar → Link de pago. Usa un link donde el cliente pueda ingresar el monto.</small><label>Datos para transferencia<textarea id="s-bk" rows="7"></textarea></label><div><button class="btn fill" id="s-save">Guardar</button></div></div></div>
+  <div class="wrap" id="v-prod"><div class="bar"><input id="q" type="search" placeholder="Buscar producto…"><select id="fc"><option value="">Todas las categorías</option>${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button class="btn fill" id="new">+ Nuevo producto</button></div>
   <p id="warn" class="msg"></p><p id="cnt" style="color:var(--mute);margin:0 0 10px"></p><div class="list" id="list"></div></div>`;
   $('#out').onclick=async()=>{await sb.auth.signOut();loginView()};
-  $('#q').oninput=list;$('#fc').onchange=list;
+  $('#q').oninput=list;$('#fc').onchange=list;$('#fs').onchange=olist;
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+  $('#s-save').onclick=saveCfg;loadCfg();loadOrders();
   $('#new').onclick=()=>edit({id:null,name:'',category:'blusa',price:null,old_price:null,size:'',description:'',images:[],sold:false,visible:true,sort:0});
   const {data:ok}=await sb.rpc('is_admin');if(!ok)$('#warn').textContent='Tu cuenta aún no tiene permiso para editar. Pide que la habiliten.';
   await reload();
@@ -106,7 +120,7 @@ function list(){
   const q=$('#q').value.trim().toLowerCase(),c=$('#fc').value;
   const L=rows.filter(r=>(!c||r.category===c)&&(!q||(r.name+' '+(r.description||'')).toLowerCase().includes(q)));
   $('#cnt').textContent=L.length+' productos';
-  $('#list').innerHTML=L.map(r=>`<div class="row" data-id="${esc(r.id)}"><img src="${esc((r.images||[])[0]||'')}" alt=""><div><b>${esc(r.name)}</b><small>${esc(CATS[r.category]||r.category)} · ${clp(r.price)}</small></div><div class="pills">${r.sold?'<span class="pill sold">Vendida</span> ':''}${r.visible?'':'<span class="pill hid">Oculta</span>'}</div></div>`).join('')||'<p>Sin resultados.</p>';
+  $('#list').innerHTML=L.map(r=>`<div class="row" data-id="${esc(r.id)}"><img src="${esc((r.images||[])[0]||'')}" alt=""><div><b>${esc(r.name)}</b><small>${esc(CATS[r.category]||r.category)} · ${clp(r.price)}</small></div><div class="pills">${r.sold?'<span class="pill sold">Vendida</span> ':''}${r.reserved&&!r.sold?'<span class="pill res">Reservada</span> ':''}${r.visible?'':'<span class="pill hid">Oculta</span>'}</div></div>`).join('')||'<p>Sin resultados.</p>';
   document.querySelectorAll('.row').forEach(el=>el.onclick=()=>edit(rows.find(r=>r.id===el.dataset.id)));
 }
 function edit(r){
@@ -118,7 +132,7 @@ function edit(r){
   <div class="g2"><label>Precio (vacío = Consultar)<input id="f-price" inputmode="numeric" value="${cur.price??''}" placeholder="15000"></label>
   <label>Precio anterior (para ofertas)<input id="f-old" inputmode="numeric" value="${cur.old_price??''}"></label></div>
   <label>Descripción<textarea id="f-desc">${esc(cur.description||'')}</textarea></label>
-  <div class="g2"><label class="chk"><input type="checkbox" id="f-sold" ${cur.sold?'checked':''}>Vendida</label><label class="chk"><input type="checkbox" id="f-vis" ${cur.visible?'checked':''}>Visible en la tienda</label></div>
+  <div class="g2"><label class="chk"><input type="checkbox" id="f-sold" ${cur.sold?'checked':''}>Vendida</label><label class="chk"><input type="checkbox" id="f-vis" ${cur.visible?'checked':''}>Visible en la tienda</label><label class="chk"><input type="checkbox" id="f-res" ${cur.reserved?'checked':''}>Reservada</label></div>
   <label>Orden (número menor aparece primero)<input id="f-sort" inputmode="numeric" value="${cur.sort??0}"></label>
   <div><b>Fotos</b> <small style="color:var(--mute)">La primera es la portada</small></div>
   <div class="imgs" id="imgs"></div>
@@ -151,7 +165,7 @@ const num=v=>{v=String(v).replace(/[^\d]/g,'');return v?parseInt(v,10):null};
 async function save(){
   if(busy)return;const name=$('#f-name').value.trim();if(!name){toast('Falta el nombre');return}
   busy=true;$('#save').disabled=true;
-  const d={name,category:$('#f-cat').value,size:$('#f-size').value.trim()||null,price:num($('#f-price').value),old_price:num($('#f-old').value),description:$('#f-desc').value.trim(),sold:$('#f-sold').checked,visible:$('#f-vis').checked,sort:num($('#f-sort').value)??0,images:cur.images};
+  const d={name,category:$('#f-cat').value,size:$('#f-size').value.trim()||null,price:num($('#f-price').value),old_price:num($('#f-old').value),description:$('#f-desc').value.trim(),sold:$('#f-sold').checked,visible:$('#f-vis').checked,reserved:$('#f-res').checked,sort:num($('#f-sort').value)??0,images:cur.images};
   let error;
   if(cur.id)({error}=await sb.from('products').update(d).eq('id',cur.id));
   else{d.id=name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'-'+Date.now().toString(36);({error}=await sb.from('products').insert(d))}
@@ -164,6 +178,32 @@ async function del(){
   const {error}=await sb.from('products').delete().eq('id',cur.id);
   if(error){toast('No se pudo eliminar');return}
   $('#ed').classList.remove('on');toast('Eliminado');reload();
+}
+let orders=[];
+const ST={pendiente:['Por revisar','pend'],pagado:['Pagado','ok'],entregado:['Entregado','ok'],rechazado:['Rechazado','no']};
+const MT={mercadopago:'Mercado Pago',transferencia:'Transferencia'};
+const fdate=s=>new Date(s).toLocaleString('es-CL',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+function tab(t){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));['prod','ord','cfg'].forEach(k=>$('#v-'+k).hidden=k!==t);if(t==='ord')loadOrders()}
+async function loadCfg(){const {data}=await sb.from('settings').select('*');(data||[]).forEach(r=>{if(r.key==='mp_link')$('#s-mp').value=r.value;if(r.key==='banco')$('#s-bk').value=r.value})}
+async function saveCfg(){const mp=$('#s-mp').value.trim();if(mp&&!mp.startsWith('https://')){toast('El link debe empezar con https://');return}
+  const {error}=await sb.from('settings').upsert([{key:'mp_link',value:mp},{key:'banco',value:$('#s-bk').value.trim()}]);toast(error?'Error al guardar':'Guardado')}
+async function loadOrders(){const {data,error}=await sb.from('orders').select('*').order('created_at',{ascending:false}).limit(300);if(error)return;orders=data;$('#npend').textContent=orders.filter(o=>o.status==='pendiente').length||'';olist()}
+function olist(){const f=$('#fs').value,L=orders.filter(o=>!f||o.status===f);
+  $('#olist').innerHTML=L.map(o=>`<div class="row" data-o="${esc(o.id)}" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(o.code)} · ${esc(o.customer_name)}</b><small>${fdate(o.created_at)} · ${MT[o.payment_method]} · ${clp(o.total)}${o.has_unpriced?' + a consultar':''} · ${o.items.length} ${o.items.length>1?'piezas':'pieza'}</small></div><span class="pill ${ST[o.status][1]}">${ST[o.status][0]}</span></div>`).join('')||'<p>No hay pedidos aquí.</p>';
+  document.querySelectorAll('[data-o]').forEach(el=>el.onclick=()=>order(orders.find(o=>o.id===el.dataset.o)))}
+async function order(o){
+  const ph=o.customer_phone.replace(/\D/g,'').replace(/^9(\d{8})$/,'569$1');
+  const wmsg={pagado:`Hola ${o.customer_name}! Confirmamos tu pago del pedido ${o.code} en Rebloom ✨ Te escribimos para coordinar la entrega.`,rechazado:`Hola ${o.customer_name}, no pudimos confirmar el pago del pedido ${o.code} en Rebloom. ¿Nos puedes enviar el comprobante de nuevo?`}[o.status]||`Hola ${o.customer_name}! Te escribimos de Rebloom por tu pedido ${o.code}.`;
+  $('#box').innerHTML=`<h2>Pedido ${esc(o.code)}</h2><span class="pill ${ST[o.status][1]}" style="justify-self:start">${ST[o.status][0]}</span>
+  <div class="kv"><b>Fecha</b><span>${fdate(o.created_at)}</span><b>Cliente</b><span>${esc(o.customer_name)}</span><b>WhatsApp</b><span>${esc(o.customer_phone)}</span>${o.customer_email?`<b>Correo</b><span>${esc(o.customer_email)}</span>`:''}<b>Entrega</b><span>${esc(o.delivery)}${o.address?'<br>'+esc(o.address):''}</span><b>Pago</b><span>${MT[o.payment_method]}</span><b>Total</b><span><strong>${clp(o.total)}</strong>${o.has_unpriced?' + a consultar':''}</span></div>
+  <div class="list">${o.items.map(i=>`<div class="row" style="grid-template-columns:minmax(0,1fr) auto;cursor:default"><b>${esc(i.name)}</b><small>${clp(i.price)}</small></div>`).join('')}</div>
+  <div class="acts"><button class="btn" id="rc">Ver comprobante</button><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(wmsg)}">WhatsApp al cliente</a></div>
+  <div class="acts">${o.status!=='pagado'&&o.status!=='entregado'?'<button class="btn ok" data-s="pagado">Aprobar pago</button>':''}${o.status==='pagado'?'<button class="btn ok" data-s="entregado">Marcar entregado</button>':''}${o.status==='pendiente'?'<button class="btn red" data-s="rechazado">Rechazar</button>':''}${o.status!=='pendiente'?'<button class="btn" data-s="pendiente">Volver a por revisar</button>':''}</div>
+  <small style="color:var(--mute)">Al aprobar, las piezas quedan como vendidas. Al rechazar, vuelven a estar disponibles.</small>
+  <div class="foot"><span></span><button class="btn" id="cancel">Cerrar</button></div>`;
+  $('#ed').classList.add('on');$('#ed').scrollTop=0;$('#cancel').onclick=()=>$('#ed').classList.remove('on');
+  $('#rc').onclick=async()=>{const w=window.open('','_blank');const {data,error}=await sb.storage.from('comprobantes').createSignedUrl(o.receipt_path,600);if(error||!data){w&&w.close();toast('No se pudo abrir el comprobante');return}if(w)w.location=data.signedUrl;else location.href=data.signedUrl};
+  document.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await sb.from('orders').update({status:b.dataset.s}).eq('id',o.id);if(error){toast('No se pudo actualizar');b.disabled=false;return}toast('Pedido actualizado');await loadOrders();await reload();order(orders.find(x=>x.id===o.id))});
 }
 main();
 }

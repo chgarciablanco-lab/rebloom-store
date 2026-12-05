@@ -192,7 +192,7 @@ html{scroll-padding-top:76px}
 </style>
 <footer class="band foot"><img src="/logo.jpg" alt="Rebloom Store Concón">
   <div class="c"><a href="https://www.instagram.com/rebloomstoreconcon/">Instagram @rebloomstoreconcon</a><a href="https://wa.me/56962276939">WhatsApp +56 9 6227 6939</a><span>Concón, Chile</span></div>
-  <small>© Rebloom Store Concón · Moda circular · <a href="/admin" class="adm">Administración</a></small>
+  <small>© Rebloom Store Concón · Moda circular · <button class="lk" id="track" type="button">Seguir mi pedido</button> · <a href="/admin" class="lk">Administración</a></small>
 </footer>
 
 <style>
@@ -209,25 +209,32 @@ html{scroll-padding-top:76px}
 .it b{display:block;font-weight:500;line-height:1.3}
 .it small{color:var(--mute)}
 .rm{border:0;background:none;color:var(--mute);text-decoration:underline;min-height:44px;font-size:14px}
-.df{padding:16px 20px 22px;border-top:1px solid var(--line);display:grid;gap:12px}
+.df{padding:14px 20px 20px;border-top:1px solid var(--line);display:grid;gap:10px}
 .tot{display:flex;justify-content:space-between;font-size:18px}
-.df label{font-size:14px;color:var(--mute);display:grid;gap:4px}
-.df input,.df select{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:16px Jost;padding:0 12px}
+.df small,.fine{color:var(--mute);font-size:13px;text-align:center}
 .wa{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
-.wa[aria-disabled=true]{opacity:.45;pointer-events:none}
-.df small{color:var(--mute);text-align:center}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.ck{display:grid;gap:14px;padding:14px 0 20px}
+.ck label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+.ck input,.ck select,.ck textarea{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:16px Jost;padding:8px 12px;width:100%}
+.ck h4{margin:6px 0 0;font:600 20px/1.1 "Cormorant Garamond",serif;color:var(--ink)}
+.pm{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pm label{display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:10px;padding:12px;color:var(--ink);font-size:15px;cursor:pointer;min-height:56px}
+.pm label:has(input:checked){border-color:var(--ink);background:var(--card)}
+.pm input{width:18px;min-height:18px;margin:0}
+.pay{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px}
+.pay pre{margin:0;font:15px/1.5 Jost;white-space:pre-wrap;color:var(--ink)}
+.mp{background:#009ee3;border-color:#009ee3;color:#fff}
+.err{color:#b3261e;font-size:14px;min-height:1em;margin:0}
+.done{text-align:center;padding:30px 4px;display:grid;gap:14px}
+.done .code{font:600 34px/1 "Cormorant Garamond",serif;letter-spacing:.08em}
+.foot .lk{color:var(--mute);display:inline-block;padding:10px 0;background:none;border:0;text-decoration:underline;font:inherit;font-size:inherit}
 </style>
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-label="Tu bolsa" aria-hidden="true">
-  <div class="dh"><h3>Tu bolsa</h3><button class="x" id="closeCart" aria-label="Cerrar">×</button></div>
+  <div class="dh"><h3 id="dtitle">Tu bolsa</h3><button class="x" id="closeCart" aria-label="Cerrar">×</button></div>
   <div class="items" id="items"></div>
-  <div class="df">
-    <div class="tot"><span>Total</span><b id="total">$0</b></div>
-    <label>Tu nombre<input id="nm" autocomplete="name" placeholder="Ej: Carolina"></label>
-    <label>Entrega<select id="dl"><option>Retiro en Concón</option><option>Envío (a coordinar)</option></select></label>
-    <a class="btn wa" id="send" href="#" aria-disabled="true">Enviar pedido por WhatsApp</a>
-    <small>Se abre WhatsApp con tu pedido listo para +56 9 6227 6939</small>
-  </div>
+  <div class="df" id="dfoot"></div>
 </aside>
 
 <style>
@@ -247,13 +254,15 @@ html{scroll-padding-top:76px}
 </style>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="box" id="box"></div></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 {
 const WA='56962276939';
 const CFG={url:"https://iylbgdfopjlikfmcmnei.supabase.co",key:"sb_publishable_R9gX0CMMFnNFR-1h9guviQ_l2B3NgXg"};
-let P=[];
+let P=[],S={mp_link:"",banco:""},step="bag",receipt=null,busy=false;
+const sb=window.supabase?supabase.createClient(CFG.url,CFG.key):null;
 const $=s=>document.querySelector(s);
-const clp=n=>'$'+n.toLocaleString('es-CL');
+const clp=n=>'$'+Number(n).toLocaleString('es-CL');
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 let cart=[];try{cart=JSON.parse(localStorage.getItem('rb-cart')||'[]')}catch(e){}
 let cat='todo';
@@ -264,27 +273,107 @@ function render(){
   let L=P.filter(p=>(cat==='todo'||p.c===cat)&&(!q||(p.n+' '+p.d).toLowerCase().includes(q)));
   if(o!=='d')L=[...L].sort((a,b)=>((a.p??1e9)-(b.p??1e9))*(o==='a'?1:-1));
   $('#grid').innerHTML=L.length?L.map(p=>{const inC=cart.includes(p.id);return `<article class="card">
-<button class="ph${p.c==='cartera'?' fit':''}" data-open="${esc(p.id)}" aria-label="Ver ${esc(p.n)}"><img src="${esc(p.img[0]||"")}" alt="${esc(p.n)}" loading="lazy">${p.img[1]?`<img src="${esc(p.img[1])}" alt="" loading="lazy">`:''}${p.sold?'<span class="badge">Vendida</span>':p.c==='premium'?'<span class="badge">Premium</span>':p.old?'<span class="badge sale">Oferta</span>':''}</button>
+<button class="ph${p.c==='cartera'?' fit':''}" data-open="${esc(p.id)}" aria-label="Ver ${esc(p.n)}"><img src="${esc(p.img[0]||"")}" alt="${esc(p.n)}" loading="lazy">${p.img[1]?`<img src="${esc(p.img[1])}" alt="" loading="lazy">`:''}${p.sold?'<span class="badge">Vendida</span>':p.res?'<span class="badge">Reservada</span>':p.c==='premium'?'<span class="badge">Premium</span>':p.old?'<span class="badge sale">Oferta</span>':''}</button>
 <div class="info"><h3>${esc(p.n)}</h3><span class="meta">${p.c==='cartera'||p.c==='chal'?'Pieza única':'Talla '+esc(p.s)+' · Pieza única'}</span>
-<div class="pr"><span class="price">${priceHTML(p)}</span>${p.sold?'<span class="meta">Vendida</span>':`<button class="add${inC?' in':''}" data-add="${esc(p.id)}">${inC?'En tu bolsa ✓':'Agregar'}</button>`}</div></div></article>`}).join(''):'<p class="empty">No encontramos piezas con esa búsqueda.</p>';
+<div class="pr"><span class="price">${priceHTML(p)}</span>${p.sold||p.res?`<span class="meta">${p.sold?'Vendida':'Reservada'}</span>`:`<button class="add${inC?' in':''}" data-add="${esc(p.id)}">${inC?'En tu bolsa ✓':'Agregar'}</button>`}</div></div></article>`}).join(''):'<p class="empty">No encontramos piezas con esa búsqueda.</p>';
 }
 function renderCart(){
   const C=cart.map(id=>P.find(p=>p.id===id)).filter(Boolean);
   $('#count').textContent=C.length||'';
-  $('#items').innerHTML=C.length?C.map(p=>`<div class="it"><img src="${esc(p.img[0]||"")}" alt=""><div><b>${esc(p.n)}</b><small>Talla ${esc(p.s)} · ${p.p?clp(p.p):'Precio a consultar'}</small></div><button class="rm" data-rm="${esc(p.id)}">Quitar</button></div>`).join(''):'<p class="empty">Tu bolsa está vacía.<br>Las piezas únicas vuelan, ¡elige la tuya!</p>';
   const t=C.reduce((s,p)=>s+(p.p||0),0),cons=C.some(p=>!p.p);
-  $('#total').textContent=clp(t)+(cons?' + a consultar':'');
-  const send=$('#send');send.setAttribute('aria-disabled',C.length?'false':'true');
-  const nm=$('#nm').value.trim();
-  const msg=`Hola Rebloom! ${nm?'Soy '+nm+'. ':''}Quiero reservar:\n`+C.map(p=>`• ${p.n} (talla ${p.s}) – ${p.p?clp(p.p):'precio a consultar'}`).join('\n')+`\nTotal: ${clp(t)}${cons?' + a consultar':''}\nEntrega: ${$('#dl').value}`;
-  send.href='https://wa.me/'+WA+'?text='+encodeURIComponent(msg);
+  const tot=`<div class="tot"><span>Total</span><b>${clp(t)}${cons?' + a consultar':''}</b></div>`;
+  if(step==='done')return;
+  if(step==='checkout'&&C.length){$('#dtitle').textContent='Finalizar compra';return renderCheckout(C,t,tot)}
+  step='bag';$('#dtitle').textContent='Tu bolsa';
+  $('#items').innerHTML=C.length?C.map(p=>`<div class="it"><img src="${esc(p.img[0]||"")}" alt=""><div><b>${esc(p.n)}</b><small>Talla ${esc(p.s)} · ${p.p?clp(p.p):'Precio a consultar'}</small></div><button class="rm" data-rm="${esc(p.id)}">Quitar</button></div>`).join(''):'<p class="empty">Tu bolsa está vacía.<br>Las piezas únicas vuelan, ¡elige la tuya!</p>';
+  if(cons){
+    const msg='Hola Rebloom! Quiero consultar el precio de:\n'+C.filter(p=>!p.p).map(p=>'• '+p.n).join('\n');
+    $('#dfoot').innerHTML=tot+`<p class="fine">Algunas piezas no tienen precio publicado. Consúltalo por WhatsApp antes de pagar.</p><a class="btn wa" href="https://wa.me/${WA}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Consultar por WhatsApp</a>`;
+  }else{
+    $('#dfoot').innerHTML=tot+`<button class="btn fill" id="go" ${C.length?'':'disabled'}>Continuar con la compra</button><small>Pago con Mercado Pago o transferencia</small>`;
+    const g=$('#go');if(g)g.onclick=()=>{step='checkout';renderCart();$('#items').scrollTop=0};
+  }
+}
+function payPanel(){
+  const m=document.querySelector('input[name=pm]:checked')?.value,el=$('#pay');if(!el)return;
+  if(m==='mercadopago')el.innerHTML=S.mp_link.startsWith('https://')?`<p class="fine" style="text-align:left">Paga el total con Mercado Pago y luego sube el comprobante aquí abajo.</p><a class="btn mp" href="${esc(S.mp_link)}" target="_blank" rel="noopener">Pagar con Mercado Pago</a>`:'<p class="fine">El link de Mercado Pago aún no está configurado. Elige transferencia o escríbenos por WhatsApp.</p>';
+  else el.innerHTML=`<p class="fine" style="text-align:left">Transfiere el total a esta cuenta y sube el comprobante aquí abajo.</p><pre id="bk">${esc(S.banco)}</pre><button class="btn" type="button" id="cpy">Copiar datos</button>`;
+  const c=$('#cpy');if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText(S.banco);c.textContent='Copiado ✓'}catch(e){c.textContent='Mantén presionado el texto para copiar'}};
+}
+function renderCheckout(C,t,tot){
+  const v=k=>{try{return localStorage.getItem('rb-'+k)||''}catch(e){return ''}};
+  $('#items').innerHTML=`<form class="ck" id="ck" novalidate>
+  <p class="fine" style="text-align:left">${C.length} ${C.length>1?'piezas':'pieza'}: ${C.map(p=>esc(p.n)).join(', ')}</p>
+  <h4>Tus datos</h4>
+  <label>Nombre *<input id="c-n" autocomplete="name" value="${esc(v('n'))}"></label>
+  <label>WhatsApp *<input id="c-p" type="tel" autocomplete="tel" placeholder="+56 9 1234 5678" value="${esc(v('p'))}"></label>
+  <label>Correo (opcional)<input id="c-e" type="email" autocomplete="email" value="${esc(v('e'))}"></label>
+  <label>Entrega<select id="c-d"><option>Retiro en Concón</option><option>Envío (costo a coordinar)</option></select></label>
+  <label id="c-al" hidden>Dirección de envío *<textarea id="c-a" rows="2" autocomplete="street-address"></textarea></label>
+  <h4>Forma de pago</h4>
+  <div class="pm"><label><input type="radio" name="pm" value="mercadopago" checked>Mercado Pago</label><label><input type="radio" name="pm" value="transferencia">Transferencia</label></div>
+  <div class="pay" id="pay"></div>
+  <label>Comprobante de pago * (foto o PDF)<input id="c-f" type="file" accept="image/*,application/pdf"></label>
+  <p class="err" id="c-err"></p>
+  </form>`;
+  $('#dfoot').innerHTML=tot+`<button class="btn fill" id="send" type="button">Enviar pedido</button><button class="btn" id="back" type="button">← Volver a la bolsa</button><small>Revisaremos tu pago y te confirmaremos por WhatsApp.</small>`;
+  $('#ck').onsubmit=e=>e.preventDefault();
+  payPanel();
+  document.querySelectorAll('input[name=pm]').forEach(r=>r.onchange=payPanel);
+  $('#c-d').onchange=()=>{$('#c-al').hidden=!$('#c-d').value.startsWith('Envío')};
+  $('#c-f').onchange=e=>{receipt=e.target.files[0]||null};
+  $('#back').onclick=()=>{step='bag';renderCart()};
+  $('#send').onclick=()=>submit(C);
+}
+function shrink(file){return new Promise(res=>{if(!file.type.startsWith('image/')||file.size<1.5e6)return res(file);const img=new Image();img.onload=()=>{const s=Math.min(1,1600/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>res(b||file),'image/jpeg',.85)};img.onerror=()=>res(file);img.src=URL.createObjectURL(file)})}
+async function submit(C){
+  if(busy)return;const err=$('#c-err');err.textContent='';
+  const n=$('#c-n').value.trim(),ph=$('#c-p').value.trim(),em=$('#c-e').value.trim(),d=$('#c-d').value,ad=$('#c-a').value.trim(),m=document.querySelector('input[name=pm]:checked').value;
+  if(!n)return err.textContent='Escribe tu nombre.';
+  if(ph.replace(/\D/g,'').length<8)return err.textContent='Escribe un WhatsApp válido.';
+  if(d.startsWith('Envío')&&!ad)return err.textContent='Escribe la dirección de envío.';
+  if(!receipt)return err.textContent='Sube el comprobante de pago.';
+  if(receipt.size>10e6)return err.textContent='El comprobante pesa más de 10 MB.';
+  if(!sb)return err.textContent='No pudimos conectar con la tienda. Recarga la página.';
+  busy=true;const b=$('#send');b.disabled=true;b.textContent='Enviando…';
+  try{localStorage.setItem('rb-n',n);localStorage.setItem('rb-p',ph);localStorage.setItem('rb-e',em)}catch(e){}
+  try{
+    const f=await shrink(receipt),isPdf=f.type==='application/pdf';
+    const path='pedidos/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+(isPdf?'.pdf':'.jpg');
+    const up=await sb.storage.from('comprobantes').upload(path,f,{contentType:isPdf?'application/pdf':(f.type||'image/jpeg')});
+    if(up.error)throw new Error('No pudimos subir el comprobante. Intenta con una foto.');
+    const {data,error}=await sb.rpc('place_order',{p_name:n,p_phone:ph,p_email:em,p_delivery:d,p_address:ad,p_items:C.map(p=>({id:p.id})),p_method:m,p_receipt:path});
+    if(error)throw new Error(/disponible/.test(error.message)?error.message+'. Quítala de tu bolsa.':'No pudimos registrar el pedido. Intenta de nuevo.');
+    done(data,n,C);
+  }catch(e){err.textContent=e.message;b.disabled=false;b.textContent='Enviar pedido'}
+  busy=false;
+}
+function done(code,n,C){
+  step='done';cart=[];save();receipt=null;
+  const t=C.reduce((s,p)=>s+(p.p||0),0);
+  const msg=`Hola Rebloom! Soy ${n}. Envié el pedido ${code} por ${clp(t)} con el comprobante de pago.`;
+  $('#dtitle').textContent='¡Pedido recibido!';
+  $('#items').innerHTML=`<div class="done"><p>Tu número de pedido es</p><div class="code">${esc(code)}</div><p class="fine">Revisaremos tu comprobante y te confirmaremos por WhatsApp. Las piezas quedan reservadas para ti mientras tanto.</p><a class="btn wa" href="https://wa.me/${WA}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Avisar por WhatsApp</a></div>`;
+  $('#dfoot').innerHTML=`<button class="btn" id="more">Seguir comprando</button>`;
+  $('#more').onclick=()=>{step='bag';openCart(false);renderCart()};
+  $('#count').textContent='';load(true);
+}
+function track(){
+  $('#box').innerHTML=`<button class="x" data-close aria-label="Cerrar">×</button><div class="det" style="grid-column:1/-1;max-width:460px"><h3 id="mt">Seguir mi pedido</h3><p>Escribe el número de pedido que recibiste al comprar.</p><form id="tf" class="ck" style="padding:0"><label>Número de pedido<input id="tc" autocapitalize="characters" maxlength="8"></label><button class="btn fill">Consultar</button><p class="err" id="tr" style="color:var(--ink)"></p></form></div>`;
+  $('#modal').classList.add('on');$('#tc').focus();
+  $('#tf').onsubmit=async e=>{e.preventDefault();const r=$('#tr');r.textContent='Buscando…';
+    if(!sb){r.textContent='No pudimos conectar. Recarga la página.';return}
+    const {data,error}=await sb.rpc('order_status',{p_code:$('#tc').value});
+    const o=data&&data[0];if(error||!o){r.textContent='No encontramos ese pedido. Revisa el número.';return}
+    const L={pendiente:'Recibido: estamos revisando tu pago.',pagado:'Pago confirmado ✓ Te contactaremos para la entrega.',entregado:'Entregado ✓ ¡Gracias por tu compra!',rechazado:'No pudimos confirmar el pago. Escríbenos por WhatsApp.'};
+    r.textContent=`Pedido ${o.code} · ${clp(o.total)} · ${L[o.status]||o.status}`;};
 }
 function toggle(id){cart=cart.includes(id)?cart.filter(x=>x!==id):[...cart,id];save();render();renderCart();}
-function openCart(on){$('#drawer').classList.toggle('on',on);$('#scrim').classList.toggle('on',on);$('#drawer').setAttribute('aria-hidden',!on);if(on)$('#closeCart').focus();}
+function openCart(on){if(on&&step==='done'){step='bag';renderCart()}$('#drawer').classList.toggle('on',on);$('#scrim').classList.toggle('on',on);$('#drawer').setAttribute('aria-hidden',!on);if(on)$('#closeCart').focus();}
 function openP(id){const p=P.find(x=>x.id===id);if(!p)return;const inC=cart.includes(id);
   $('#box').innerHTML=`<button class="x" data-close aria-label="Cerrar">×</button><div><div class="gal" id="gal">${p.img.map(i=>`<img src="${esc(i)}" alt="${esc(p.n)}">`).join('')}</div>${p.img.length>1?'<div class="gnav"><button data-g="-1" aria-label="Foto anterior">‹</button><button data-g="1" aria-label="Foto siguiente">›</button></div>':''}</div>
 <div class="det"><h3 id="mt">${esc(p.n)}</h3><span class="price">${priceHTML(p)}</span><p>${esc(p.d)}</p><p>Talla: ${esc(p.s)} · Pieza única, usada en buen estado.</p>
-${p.sold?'<p><b>Vendida</b></p>':`<button class="btn fill" data-add="${esc(p.id)}">${inC?'Quitar de la bolsa':'Agregar a la bolsa'}</button>`}<a class="btn" href="https://wa.me/${WA}?text=${encodeURIComponent('Hola Rebloom! Me interesa: '+p.n)}">Preguntar por WhatsApp</a></div>`;
+${p.sold||p.res?`<p><b>${p.sold?'Vendida':'Reservada'}</b></p>`:`<button class="btn fill" data-add="${esc(p.id)}">${inC?'Quitar de la bolsa':'Agregar a la bolsa'}</button>`}<a class="btn" href="https://wa.me/${WA}?text=${encodeURIComponent('Hola Rebloom! Me interesa: '+p.n)}">Preguntar por WhatsApp</a></div>`;
   $('#modal').classList.add('on');$('#box .x').focus();}
 const closeP=()=>$('#modal').classList.remove('on');
 document.addEventListener('click',e=>{const t=e.target.closest('[data-add],[data-open],[data-rm],[data-close],[data-g],.chip');if(!t)return;
@@ -298,17 +387,18 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeP()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeP();openCart(false)}
   if($('#modal').classList.contains('on')&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){const g=$('#gal');g&&g.scrollBy({left:g.clientWidth*(e.key==='ArrowRight'?1:-1),behavior:'smooth'})}});
 $('#openCart').onclick=()=>openCart(true);$('#closeCart').onclick=()=>openCart(false);$('#scrim').onclick=()=>openCart(false);
-$('#q').oninput=render;$('#sort').onchange=render;$('#nm').oninput=renderCart;$('#dl').onchange=renderCart;
-async function load(){
-  $('#grid').innerHTML='<p class="empty">Cargando piezas…</p>';
+$('#q').oninput=render;$('#sort').onchange=render;$('#track').onclick=track;
+async function load(quiet){
+  if(!quiet)$('#grid').innerHTML='<p class="empty">Cargando piezas…</p>';
+  fetch(CFG.url+'/rest/v1/settings?select=key,value',{headers:{apikey:CFG.key}}).then(r=>r.ok?r.json():[]).then(a=>a.forEach(x=>S[x.key]=String(x.value||''))).catch(()=>{});
   try{
     const r=await fetch(CFG.url+'/rest/v1/products?select=*&visible=eq.true&order=sort.asc,created_at.desc',{headers:{apikey:CFG.key}});
     if(!r.ok)throw new Error(r.status);
     const rows=await r.json();
-    P=rows.map(x=>({id:x.id,n:x.name,c:x.category,p:x.price,old:x.old_price,s:x.size||'Consultar',d:x.description||'',img:Array.isArray(x.images)?x.images.filter(u=>typeof u==='string'&&u.startsWith('https://')):[],sold:!!x.sold}));
-    cart=cart.filter(id=>P.some(p=>p.id===id&&!p.sold));
-    const H=P.filter(p=>p.img.length&&!p.sold&&p.c!=='cartera').slice(0,3);
-    document.querySelectorAll('[data-hero]').forEach((im,i)=>{const p=H[i];if(!p)return;im.src=p.img[0];im.alt=p.n;im.nextElementSibling.textContent=p.p?clp(p.p):p.n.split(' ').slice(0,2).join(' ');});
+    P=rows.map(x=>({id:x.id,n:x.name,c:x.category,p:x.price,old:x.old_price,s:x.size||'Consultar',d:x.description||'',img:Array.isArray(x.images)?x.images.filter(u=>typeof u==='string'&&u.startsWith('https://')):[],sold:!!x.sold,res:!!x.reserved}));
+    cart=cart.filter(id=>P.some(p=>p.id===id&&!p.sold&&!p.res));
+    const H=P.filter(p=>p.img.length&&!p.sold&&!p.res&&p.c!=='cartera').slice(0,3);
+    if(!quiet)document.querySelectorAll('[data-hero]').forEach((im,i)=>{const p=H[i];if(!p)return;im.src=p.img[0];im.alt=p.n;im.nextElementSibling.textContent=p.p?clp(p.p):p.n.split(' ').slice(0,2).join(' ');});
   }catch(e){$('#grid').innerHTML='<p class="empty">No pudimos cargar la tienda. Recarga la página en un momento.</p>';return}
   render();renderCart();
 }
